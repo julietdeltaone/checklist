@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>House</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0b0d;
+  --surface: #111316;
+  --surface2: #171a1f;
+  --border: #1e2128;
+  --border2: #252a33;
+  --text: #c8cdd6;
+  --text-dim: #4a5160;
+  --text-muted: #2e3340;
+  --accent: #3d7fff;
+  --accent-dim: #1a3566;
+  --green: #2ecc7a;
+  --green-dim: #0f3d25;
+  --amber: #e8a030;
+  --amber-dim: #3d2800;
+  --red: #e05050;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 20px 80px;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 32px;
+  opacity: 0;
+  animation: fadeUp 0.5s ease forwards;
+}
+.header-left {}
+.header-date {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.header-title {
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.header-title span { color: var(--accent); font-weight: 500; }
+
+/* Overall ring */
+.ring-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--border2); stroke-width: 3; }
+.ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Day strip */
+.day-strip-wrap {
+  margin-bottom: 28px;
+  opacity: 0;
+  animation: fadeUp 0.5s 0.1s ease forwards;
+}
+.strip-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.day-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.day-strip::-webkit-scrollbar { display: none; }
+.day-btn {
+  flex-shrink: 0;
+  width: 48px;
+  height: 62px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: border-color 0.2s, background 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.day-btn::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+}
+.day-btn.has-progress::after { transform: scaleX(var(--prog, 0)); }
+.day-btn.complete::after { background: var(--green); transform: scaleX(1); }
+.day-btn .dl { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; }
+.day-btn .dn { font-size: 16px; font-weight: 500; color: var(--text-dim); }
+.day-btn.active { border-color: var(--accent); background: #0d1626; }
+.day-btn.active .dn, .day-btn.active .dl { color: var(--accent); }
+.day-btn.today-marker .dn { color: var(--text); }
+.day-btn.complete .dn, .day-btn.complete .dl { color: var(--green); }
+.day-btn.complete { border-color: var(--green-dim); background: #0a1a10; }
+
+/* Charts row */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.5s 0.2s ease forwards;
+}
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.chart-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.chart-card.has-data::before { opacity: 1; }
+.cc-label {
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.cc-value {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 10px;
+  transition: color 0.3s;
+}
+.cc-value.full { color: var(--green); }
+.mini-bar-track {
+  height: 3px;
+  background: var(--border2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.mini-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+}
+.mini-bar-fill.full { background: var(--green); }
+
+/* Sparkline card */
+.spark-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.5s 0.25s ease forwards;
+}
+.spark-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.spark-title {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.spark-stat {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.spark-canvas { display: block; width: 100%; height: 52px; }
+
+/* Urgent */
+.urgent-card {
+  background: var(--amber-dim);
+  border: 1px solid #5a3a00;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  display: none;
+  animation: fadeUp 0.3s ease forwards;
+  align-items: flex-start;
+  gap: 12px;
+}
+.urgent-card.show { display: flex; }
+.u-line {
+  width: 2px;
+  align-self: stretch;
+  background: var(--amber);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.urgent-text { font-size: 13px; color: #d4903a; line-height: 1.5; }
+.urgent-text strong { color: var(--amber); font-weight: 500; }
+
+/* Sections */
+.section {
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.5s ease forwards;
+}
+.section:nth-child(1) { animation-delay: 0.3s; }
+.section:nth-child(2) { animation-delay: 0.38s; }
+.section:nth-child(3) { animation-delay: 0.46s; }
+
+.sec-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.sec-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.sec-line { flex: 1; height: 1px; background: var(--border); }
+.sec-count {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+/* Task items */
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 5px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.task-item::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--green);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+.task-item:hover { border-color: var(--border2); background: var(--surface2); }
+.task-item.done::before { transform: scaleY(1); }
+.task-item.done { border-color: var(--green-dim); }
+
+.check {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid var(--border2);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+  background: transparent;
+}
+.task-item.done .check {
+  background: var(--green);
+  border-color: var(--green);
+}
+.check svg { opacity: 0; transform: scale(0.5); transition: all 0.2s cubic-bezier(0.4,0,0.2,1); }
+.task-item.done .check svg { opacity: 1; transform: scale(1); }
+.task-text { font-size: 13.5px; color: var(--text); transition: color 0.2s; line-height: 1.4; }
+.task-item.done .task-text { color: var(--text-dim); text-decoration: line-through; text-decoration-color: var(--text-muted); }
+
+/* Counter tasks */
+.counter-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 5px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+.counter-task::before {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1), background 0.3s;
+  width: var(--pct, 0%);
+}
+.counter-task.full::before { background: var(--green); }
+.counter-task.full { border-color: var(--green-dim); }
+.counter-task .task-text { flex: 1; font-size: 13.5px; color: var(--text); }
+.counter-task.full .task-text { color: var(--text-dim); }
+.counter-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.cnt-btn {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  background: var(--surface2);
+  color: var(--text-dim);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+  font-family: var(--mono);
+  line-height: 1;
+}
+.cnt-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cnt-btn:disabled { opacity: 0.2; cursor: default; }
+.cnt-val {
+  font-family: var(--mono);
+  font-size: 13px;
+  min-width: 36px;
+  text-align: center;
+  color: var(--text);
+}
+.cnt-val .sep { color: var(--text-muted); }
+.cnt-val .tgt { color: var(--text-dim); }
+.counter-task.full .cnt-val { color: var(--green); }
+
+/* Heatmap */
+.heatmap-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.5s 0.28s ease forwards;
+}
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.hm-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--border);
+  position: relative;
+  transition: background 0.4s;
+}
+.hm-cell.lv1 { background: #0f3d25; }
+.hm-cell.lv2 { background: #1a6040; }
+.hm-cell.lv3 { background: #2ecc7a; }
+.hm-cell.today { outline: 1px solid var(--accent); outline-offset: 1px; }
+
+/* Reset btn */
+.reset-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  margin-top: 32px;
+  transition: all 0.2s;
+}
+.reset-btn:hover { border-color: var(--border2); color: var(--text-dim); }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.5; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="header-date" id="headerDate"></div>
+      <div class="header-title">House <span id="selectedLabel"></span></div>
+    </div>
+    <div class="ring-wrap">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <circle class="ring-track" cx="32" cy="32" r="27"/>
+        <circle class="ring-fill" id="ringFill" cx="32" cy="32" r="27"
+          stroke-dasharray="169.6" stroke-dashoffset="169.6"/>
+      </svg>
+      <div class="ring-label" id="ringLabel">0%</div>
+    </div>
+  </div>
+
+  <div class="day-strip-wrap">
+    <div class="strip-label">Jun 3 — Jun 14</div>
+    <div class="day-strip" id="dayStrip"></div>
+  </div>
+
+  <div class="charts-row" id="chartsRow">
+    <div class="chart-card" id="cc-daily">
+      <div class="cc-label">Daily</div>
+      <div class="cc-value" id="cv-daily">0/4</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" id="mb-daily" style="width:0%"></div></div>
+    </div>
+    <div class="chart-card" id="cc-freq">
+      <div class="cc-label">This week</div>
+      <div class="cc-value" id="cv-freq">0/16</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" id="mb-freq" style="width:0%"></div></div>
+    </div>
+    <div class="chart-card" id="cc-weekly">
+      <div class="cc-label">Ongoing</div>
+      <div class="cc-value" id="cv-weekly">0/4</div>
+      <div class="mini-bar-track"><div class="mini-bar-fill" id="mb-weekly" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="spark-card">
+    <div class="spark-header">
+      <div class="spark-title">12-day completion</div>
+      <div class="spark-stat" id="sparkStat">0 days complete</div>
+    </div>
+    <canvas class="spark-canvas" id="sparkCanvas"></canvas>
+  </div>
+
+  <div class="heatmap-card">
+    <div class="spark-header">
+      <div class="spark-title">Progress heatmap</div>
+      <div class="spark-stat" id="hmStat"></div>
+    </div>
+    <div class="heatmap-grid" id="heatmapGrid"></div>
+  </div>
+
+  <div class="urgent-card" id="urgentCard">
+    <div class="u-line"></div>
+    <div class="urgent-text"><strong>Jun 4 — Loft 2:</strong> lights off, both AC units off, coffee maker unplugged, trash cans empty.</div>
+  </div>
+
+  <div id="taskArea"></div>
+  <button class="reset-btn" onclick="resetDay()">reset today</button>
+
+</div>
+<script>
+const START = new Date('2026-06-03');
+const END   = new Date('2026-06-14');
+const DAY_NAMES = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+const DAILY = ['Check mail','Wash dishes & wipe counter','Turn off lights','Lock door'];
+
+const FREQ = [
+  { id:'fc', text:'Water plants — china cabinet', target:3 },
+  { id:'fw', text:'Water plants — window sill',   target:3 },
+  { id:'fs', text:'Water seedlings — patio',       target:3 },
+  { id:'ft', text:'Water cedar tree',              target:2 },
+  { id:'vk', text:'Vacuum kitchen rugs',           target:2 },
+  { id:'bt', text:'Tidy bathroom',                 target:2 },
+];
+
+const WEEKLY = [
+  { id:'trash', text:'Garbage out — Tuesday night' },
+  { id:'bins',  text:'Trash bins not behind your car' },
+  { id:'mow',   text:'Mow — skip plants along fence, weedwhack small areas' },
+  { id:'loft',  text:'Loft 2 check — lights, AC units, coffee maker, trash cans (Jun 4)' },
+];
+
+function toKey(d) { return d.toISOString().slice(0,10); }
+function getState() { try { return JSON.parse(localStorage.getItem('houseCheck2') || '{}'); } catch(e) { return {}; } }
+function saveState(s) { localStorage.setItem('houseCheck2', JSON.stringify(s)); }
+
+function allDays() {
+  const days = []; let d = new Date(START);
+  while (d <= END) { days.push(new Date(d)); d.setDate(d.getDate()+1); }
+  return days;
+}
+
+let selectedDay = toKey(new Date());
+if (new Date(selectedDay) < START) selectedDay = toKey(START);
+if (new Date(selectedDay) > END)   selectedDay = toKey(END);
+
+function weekOf(key) {
+  const d = new Date(key); d.setDate(d.getDate() - d.getDay()); return toKey(d);
+}
+
+function dayStats(key) {
+  const s = getState();
+  const d = s[key] || {};
+  const wk = weekOf(key);
+  const freqData = (s.freq || {})[wk] || {};
+
+  let dailyDone = 0;
+  DAILY.forEach((_,i) => { if (d['daily_'+i]) dailyDone++; });
+
+  let freqDone = 0, freqTotal = 0;
+  FREQ.forEach(f => {
+    freqTotal += f.target;
+    freqDone += Math.min(freqData[f.id] || 0, f.target);
+  });
+
+  let weeklyDone = 0;
+  WEEKLY.forEach(w => { if ((d.weekly||{})[w.id]) weeklyDone++; });
+
+  return { dailyDone, dailyTotal: DAILY.length, freqDone, freqTotal, weeklyDone, weeklyTotal: WEEKLY.length };
+}
+
+function dayPct(key) {
+  const { dailyDone, dailyTotal, freqDone, freqTotal, weeklyDone, weeklyTotal } = dayStats(key);
+  const total = dailyTotal + freqTotal + weeklyTotal;
+  const done  = dailyDone + freqDone + weeklyDone;
+  return total ? done / total : 0;
+}
+
+// ── Header ─────────────────────────────────────────────────────────────────
+function renderHeader() {
+  const d = new Date(selectedDay);
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('headerDate').textContent =
+    `${DAY_NAMES[d.getDay()]} · ${months[d.getMonth()]} ${d.getDate()} · 2026`;
+  document.getElementById('selectedLabel').textContent =
+    toKey(new Date()) === selectedDay ? '· today' : '';
+}
+
+// ── Ring ───────────────────────────────────────────────────────────────────
+function renderRing() {
+  const pct = dayPct(selectedDay);
+  const circ = 169.6;
+  document.getElementById('ringFill').style.strokeDashoffset = circ - (circ * pct);
+  document.getElementById('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
+  document.getElementById('ringLabel').textContent = Math.round(pct*100) + '%';
+}
+
+// ── Day strip ──────────────────────────────────────────────────────────────
+function renderStrip() {
+  const strip = document.getElementById('dayStrip');
+  const todayKey = toKey(new Date());
+  strip.innerHTML = '';
+  allDays().forEach(d => {
+    const key = toKey(d);
+    const pct = dayPct(key);
+    const btn = document.createElement('button');
+    btn.className = 'day-btn';
+    if (key === selectedDay) btn.classList.add('active');
+    if (key === todayKey) btn.classList.add('today-marker');
+    if (pct >= 1) btn.classList.add('complete');
+    else if (pct > 0) btn.classList.add('has-progress');
+    btn.style.setProperty('--prog', pct.toFixed(3));
+    btn.innerHTML = `<span class="dl">${DAY_NAMES[d.getDay()]}</span><span class="dn">${d.getDate()}</span>`;
+    btn.onclick = () => { selectedDay = key; render(); };
+    strip.appendChild(btn);
+  });
+  const active = strip.querySelector('.day-btn.active');
+  if (active) active.scrollIntoView({ inline:'center', behavior:'smooth', block:'nearest' });
+}
+
+// ── Charts row ─────────────────────────────────────────────────────────────
+function renderCharts() {
+  const { dailyDone, dailyTotal, freqDone, freqTotal, weeklyDone, weeklyTotal } = dayStats(selectedDay);
+
+  const sets = [
+    { el:'cv-daily', mb:'mb-daily', cc:'cc-daily', done:dailyDone, total:dailyTotal },
+    { el:'cv-freq',  mb:'mb-freq',  cc:'cc-freq',  done:freqDone,  total:freqTotal  },
+    { el:'cv-weekly',mb:'mb-weekly',cc:'cc-weekly',done:weeklyDone,total:weeklyTotal},
+  ];
+  sets.forEach(({ el, mb, cc, done, total }) => {
+    const pct = total ? done/total : 0;
+    document.getElementById(el).textContent = `${done}/${total}`;
+    document.getElementById(el).className = 'cc-value' + (pct >= 1 ? ' full' : '');
+    const fill = document.getElementById(mb);
+    fill.style.width = Math.round(pct*100) + '%';
+    fill.className = 'mini-bar-fill' + (pct >= 1 ? ' full' : '');
+    document.getElementById(cc).classList.toggle('has-data', done > 0);
+  });
+}
+
+// ── Sparkline ──────────────────────────────────────────────────────────────
+function renderSparkline() {
+  const canvas = document.getElementById('sparkCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth - 32;
+  const H = 52;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const days = allDays();
+  const pcts = days.map(d => dayPct(toKey(d)));
+  const todayKey = toKey(new Date());
+
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = 4;
+  const cols = days.length;
+  const barW = Math.floor((W - pad*(cols-1)) / cols);
+
+  let completeDays = 0;
+
+  pcts.forEach((p, i) => {
+    const x = i * (barW + pad);
+    const h = Math.max(2, p * (H - 4));
+    const y = H - h;
+    const key = toKey(days[i]);
+
+    if (p >= 1) completeDays++;
+
+    const isCurrent = key === selectedDay;
+
+    ctx.fillStyle = p >= 1 ? '#1a6040' : '#1e2128';
+    ctx.beginPath();
+    ctx.roundRect(x, H - 2, barW, 2, 1);
+    ctx.fill();
+
+    if (p > 0) {
+      const grad = ctx.createLinearGradient(0, y, 0, H);
+      if (p >= 1) {
+        grad.addColorStop(0, '#2ecc7a');
+        grad.addColorStop(1, '#1a6040');
+      } else {
+        grad.addColorStop(0, '#3d7fff');
+        grad.addColorStop(1, '#1a3566');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, h, [2,2,0,0]);
+      ctx.fill();
+    }
+
+    if (isCurrent) {
+      ctx.strokeStyle = '#3d7fff';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2,2]);
+      ctx.beginPath();
+      ctx.roundRect(x - 1, 0, barW + 2, H, 3);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  });
+
+  document.getElementById('sparkStat').textContent = `${completeDays} of 12 complete`;
+}
+
+// ── Heatmap ────────────────────────────────────────────────────────────────
+function renderHeatmap() {
+  const grid = document.getElementById('heatmapGrid');
+  const days = allDays();
+  const todayKey = toKey(new Date());
+  grid.innerHTML = '';
+  let best = 0;
+  days.forEach(d => { const p = dayPct(toKey(d)); if (p > best) best = p; });
+
+  days.forEach(d => {
+    const key = toKey(d);
+    const p = dayPct(key);
+    const cell = document.createElement('div');
+    cell.className = 'hm-cell';
+    if (p >= 1) cell.classList.add('lv3');
+    else if (p >= 0.6) cell.classList.add('lv2');
+    else if (p > 0) cell.classList.add('lv1');
+    if (key === todayKey) cell.classList.add('today');
+    cell.title = `${key}: ${Math.round(p*100)}%`;
+    grid.appendChild(cell);
+  });
+
+  const totalDone = days.reduce((a,d) => {
+    const { dailyDone, freqDone, weeklyDone } = dayStats(toKey(d));
+    return a + dailyDone + freqDone + weeklyDone;
+  }, 0);
+  document.getElementById('hmStat').textContent = `${totalDone} items logged`;
+}
+
+// ── Urgent ─────────────────────────────────────────────────────────────────
+function renderUrgent() {
+  document.getElementById('urgentCard').classList.toggle('show', selectedDay === '2026-06-04');
+}
+
+// ── Tasks ──────────────────────────────────────────────────────────────────
+function renderTasks() {
+  const area = document.getElementById('taskArea');
+  const s = getState();
+  const dayData = s[selectedDay] || {};
+  const freqData = ((s.freq||{})[weekOf(selectedDay)])||{};
+  let html = '';
+
+  // Daily
+  const dDone = DAILY.filter((_,i) => dayData['daily_'+i]).length;
+  html += `<div class="section">
+    <div class="sec-header">
+      <div class="sec-label">Daily</div>
+      <div class="sec-line"></div>
+      <div class="sec-count">${dDone}/${DAILY.length}</div>
+    </div>`;
+  DAILY.forEach((t,i) => {
+    const done = !!dayData['daily_'+i];
+    html += `<div class="task-item${done?' done':''}" onclick="toggleDaily(${i})">
+      <div class="check"><svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+        <path d="M1 3.5l2.8 2.8L9 1" stroke="#0a0b0d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg></div>
+      <span class="task-text">${t}</span>
+    </div>`;
+  });
+  html += '</div>';
+
+  // Freq
+  const fDone = FREQ.reduce((a,f) => a + Math.min(freqData[f.id]||0, f.target), 0);
+  const fTotal = FREQ.reduce((a,f) => a + f.target, 0);
+  html += `<div class="section">
+    <div class="sec-header">
+      <div class="sec-label">This week</div>
+      <div class="sec-line"></div>
+      <div class="sec-count">${fDone}/${fTotal}</div>
+    </div>`;
+  FREQ.forEach(f => {
+    const v = freqData[f.id] || 0;
+    const full = v >= f.target;
+    const pct = Math.round(Math.min(v/f.target,1)*100);
+    html += `<div class="counter-task${full?' full':''}" style="--pct:${pct}%">
+      <span class="task-text">${f.text}</span>
+      <div class="counter-controls">
+        <button class="cnt-btn" onclick="adjFreq('${f.id}',-1,${f.target})" ${v<=0?'disabled':''}>-</button>
+        <span class="cnt-val">${v}<span class="sep">/</span><span class="tgt">${f.target}</span></span>
+        <button class="cnt-btn" onclick="adjFreq('${f.id}',1,${f.target})" ${v>=f.target?'disabled':''}>+</button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  // Weekly
+  const wData = dayData.weekly || {};
+  const wDone = WEEKLY.filter(w => wData[w.id]).length;
+  html += `<div class="section">
+    <div class="sec-header">
+      <div class="sec-label">Ongoing</div>
+      <div class="sec-line"></div>
+      <div class="sec-count">${wDone}/${WEEKLY.length}</div>
+    </div>`;
+  WEEKLY.forEach(w => {
+    const done = !!wData[w.id];
+    html += `<div class="task-item${done?' done':''}" onclick="toggleWeekly('${w.id}')">
+      <div class="check"><svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+        <path d="M1 3.5l2.8 2.8L9 1" stroke="#0a0b0d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg></div>
+      <span class="task-text">${w.text}</span>
+    </div>`;
+  });
+  html += '</div>';
+
+  area.innerHTML = html;
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────
+function toggleDaily(i) {
+  const s = getState();
+  if (!s[selectedDay]) s[selectedDay] = {};
+  s[selectedDay]['daily_'+i] = !s[selectedDay]['daily_'+i];
+  saveState(s); render();
+}
+function toggleWeekly(id) {
+  const s = getState();
+  if (!s[selectedDay]) s[selectedDay] = {};
+  if (!s[selectedDay].weekly) s[selectedDay].weekly = {};
+  s[selectedDay].weekly[id] = !s[selectedDay].weekly[id];
+  saveState(s); render();
+}
+function adjFreq(id, delta, max) {
+  const s = getState();
+  if (!s.freq) s.freq = {};
+  const wk = weekOf(selectedDay);
+  if (!s.freq[wk]) s.freq[wk] = {};
+  s.freq[wk][id] = Math.max(0, Math.min(max, (s.freq[wk][id]||0) + delta));
+  saveState(s); render();
+}
+function resetDay() {
+  const s = getState();
+  delete s[selectedDay];
+  saveState(s); render();
+}
+
+function render() {
+  renderHeader();
+  renderRing();
+  renderStrip();
+  renderCharts();
+  renderSparkline();
+  renderHeatmap();
+  renderUrgent();
+  renderTasks();
+}
+
+render();
+window.addEventListener('resize', renderSparkline);
+</script>
+</body>
+</html>
